@@ -135,12 +135,18 @@
   </section>
   <section>
     <h2>Opomniki</h2>
-    <p class="small">Izberi ure odmerkov. Opomnik pride iz koledarja na telefonu, vsak dan, tudi ko aplikacija ni odprta. Prazna ura = brez opomnika.</p>
+    <p class="small">Izberi ure odmerkov in uro za večerni vnos. Opomnik pride vsak dan, tudi ko aplikacija ni odprta. Prazna ura = brez opomnika.</p>
     <div id="reminders"></div>
+    <div class="row"><label for="rem-log">Vnos dneva</label><input type="time" id="rem-log"></div>
+    <div id="push-box" hidden>
+      <div class="actions tight"><button class="btn" id="push-btn">Vklopi obvestila</button></div>
+      <p class="small" id="push-status"></p>
+      <button class="link" id="push-off" hidden>Izklopi obvestila</button>
+    </div>
     <div class="row"><label for="rem-weeks">Trajanje</label>
       <select id="rem-weeks" style="width:170px"><option value="4">4 tedne</option><option value="6" selected>6 tednov</option><option value="8">8 tednov</option><option value="12">12 tednov</option></select></div>
     <div class="actions tight"><button class="btn ghost" id="rem-btn">Dodaj opomnike v koledar</button></div>
-    <p class="small">Če ure spremeniš, opomnike dodaj znova. Ustaviš jih tako, da dogodke izbrišeš v koledarju.</p>
+    <p class="small">Koledar je rezerva za obvestila. Če ure spremeniš, opomnike dodaj znova. Ustaviš jih tako, da dogodke izbrišeš v koledarju.</p>
   </section>
   <section>
     <h2>Deljenje s Fungalistom</h2>

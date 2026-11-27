@@ -86,6 +86,7 @@ function buildForm() {
     rw.appendChild(r);
     $("#rem-" + k).value = saved[k] ?? def[k] ?? "";
   });
+  $("#rem-log").value = saved.log ?? "21:00";
   $$("#app .tog").forEach(t => { if (!t.id.startsWith("set-")) t.addEventListener("click", () => setTog(t, !isOn(t))); });
   $("#metricsel").addEventListener("change", drawChart);
 }
@@ -130,7 +131,7 @@ function reminderFile() {
       "SUMMARY:" + title, "DESCRIPTION:" + icsText("Vzemi odmerek in ga označi v dnevniku."),
       "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + title, "TRIGGER:PT0M", "END:VALARM", "END:VEVENT"].join("\r\n");
   }).filter(Boolean);
-  meta.reminders = times; saveMeta();
+  times.log = $("#rem-log").value; meta.reminders = times; saveMeta();
   if (!events.length) { toast("Vpiši vsaj eno uro"); return null; }
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Fungalist//Dnevnik//SL", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", ...events, "END:VCALENDAR"].join("\r\n") + "\r\n";
 }
@@ -231,6 +232,56 @@ function renderTable() {
   t.querySelectorAll(".link").forEach(b => b.addEventListener("click", () => { $("#date").value = b.dataset.d; fill(b.dataset.d); showView("v-entry"); }));
 }
 
+/* ---------- obvestila (Web Push prek strežnika PUSH_URL) ---------- */
+const pushSupported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function pushReminders() {
+  const times = {}, list = [];
+  DOSES.forEach(([k, l]) => { const t = $("#rem-" + k).value; times[k] = t; if (t) list.push({ t, title: program.name + ": " + l.toLowerCase(), body: "Vzemi odmerek in ga označi v dnevniku." }); });
+  const lt = $("#rem-log").value; times.log = lt;
+  if (lt) list.push({ t: lt, title: "Dnevnik: oceni današnji dan", body: "Ena minuta." });
+  meta.reminders = times; saveMeta();
+  return list;
+}
+function renderPush(msg) {
+  const box = $("#push-box"), st = $("#push-status"), btn = $("#push-btn");
+  box.hidden = !PUSH_URL; if (!PUSH_URL) return;
+  btn.hidden = !pushSupported; $("#push-off").hidden = !(pushSupported && meta.push);
+  btn.textContent = meta.push ? "Posodobi obvestila" : "Vklopi obvestila";
+  if (msg) st.textContent = msg;
+  else if (!pushSupported) st.textContent = isIOS && !standalone() ? "Na iPhonu obvestila delujejo šele, ko aplikacijo dodaš na začetni zaslon in jo odpreš prek ikone." : "Ta brskalnik ne podpira obvestil. Uporabi koledar spodaj.";
+  else st.textContent = meta.push ? "Obvestila so vklopljena. Po spremembi ur tapni Posodobi." : "Telefon te vpraša za dovoljenje. Potrdi ga.";
+}
+async function pushCall(path, body) {
+  const r = await fetch(PUSH_URL + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return r.json();
+}
+async function enablePush(quiet) {
+  try {
+    const perm = quiet ? Notification.permission : await Notification.requestPermission();
+    if (perm !== "granted") { if (!quiet) renderPush("Obvestila so blokirana. Dovoli jih v nastavitvah telefona."); return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const key = (await (await fetch(PUSH_URL + "/key")).json()).key.replace(/-/g, "+").replace(/_/g, "/");
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key), c => c.charCodeAt(0)) });
+    }
+    const res = await pushCall("/subscribe", { uid: meta.uid, sub: sub.toJSON(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, reminders: pushReminders() });
+    if (!res.ok) throw new Error("push " + (res.push || res.error));
+    meta.push = true; saveMeta(); renderPush();
+    if (!quiet) toast("Vklopljeno. Prišlo bo potrdilno obvestilo.");
+  } catch (e) { if (!quiet) renderPush("Ni uspelo. Preveri povezavo in poskusi znova."); }
+}
+async function disablePush() {
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+    await pushCall("/unsubscribe", { uid: meta.uid });
+  } catch (e) { /* strežnik mrtvo naročnino pobriše sam */ }
+  meta.push = false; saveMeta(); renderPush();
+}
+
 /* ---------- pošiljanje Fungalistu ---------- */
 const syncOn = () => !!SYNC_URL && meta && meta.share;
 function post(body) {
@@ -304,7 +355,7 @@ function showView(id) {
   $$(".tab").forEach(x => x.classList.toggle("on", x.dataset.v === id));
   $$(".view").forEach(v => v.classList.toggle("on", v.id === id));
   if (id === "v-stats") renderStats();
-  if (id === "v-settings") renderSync();
+  if (id === "v-settings") { renderSync(); renderPush(); }
   window.scrollTo(0, 0);
 }
 function renderHeader() {
@@ -330,7 +381,7 @@ function wire() {
     fill(d); renderHeader(); toast("Shranjeno: " + short(d)); syncAll();
   });
   $$(".tab").forEach(t => t.addEventListener("click", () => showView(t.dataset.v)));
-  $("#set-program").addEventListener("change", e => { meta.program = e.target.value; saveMeta(); loadProgram(); buildMetrics(); $("#date").value = today(); fill(today()); renderHeader(); toast("Dnevnik: " + program.name); });
+  $("#set-program").addEventListener("change", e => { meta.program = e.target.value; saveMeta(); loadProgram(); buildMetrics(); $("#date").value = today(); fill(today()); renderHeader(); toast("Dnevnik: " + program.name); if (PUSH_URL && meta.push) enablePush(true); });
   $("#set-share").addEventListener("click", () => {
     if (!SYNC_URL) return;
     meta.share = !meta.share; if (meta.share) meta.consentAt = new Date().toISOString();
@@ -344,6 +395,8 @@ function wire() {
   const addC = () => { const i = $("#custom-new"); if (addCustom(i.value)) { i.value = ""; refreshMetrics(); toast("Dodano. Oceniš ga pri vnosu."); } };
   $("#custom-btn").addEventListener("click", addC);
   $("#custom-new").addEventListener("keydown", e => { if (e.key === "Enter") addC(); });
+  $("#push-btn").addEventListener("click", () => enablePush(false));
+  $("#push-off").addEventListener("click", async () => { await disablePush(); toast("Obvestila so izklopljena"); });
   $("#rem-btn").addEventListener("click", () => {
     const text = reminderFile(); if (!text) return;
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/calendar" }));
@@ -356,6 +409,7 @@ function wire() {
   $("#wipe").addEventListener("click", async () => {
     if (!confirm("Izbrišem vse vnose na tem telefonu" + (SYNC_URL ? " in pri Fungalistu" : "") + ". Tega ni mogoče razveljaviti.")) return;
     if (SYNC_URL && !(await forgetRemote())) { toast("Ni povezave. Izbris pri Fungalistu ni uspel, poskusi znova."); return; }
+    if (PUSH_URL && meta.push) await disablePush();
     PROGRAMS.forEach(p => localStorage.removeItem(p.storageKey));
     localStorage.removeItem(META_KEY); localStorage.removeItem(SYNC_KEY);
     location.reload();

@@ -3,6 +3,9 @@
 /* Naslov, kamor aplikacija pošilja podatke (Google Apps Script, glej backend/). Prazno = brez pošiljanja. */
 const SYNC_URL = "";
 
+/* Naslov strežnika za obvestila (Cloudflare Worker, glej backend/push-worker.js). Prazno = brez obvestil. */
+const PUSH_URL = "";
+
 /* Knjižnica ocen 1–10, 10 je vedno najboljše. ključ: [ime, namig].
    Ključev ne spreminjaj: pod njimi so shranjeni že vneseni dnevi. */
 const LIBRARY = {
