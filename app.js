@@ -431,8 +431,27 @@ function onboard() {
   });
 }
 
+/* ---------- prva stran: pozdrav, niže razlaga ---------- */
+function front() {
+  const known = !!(meta && meta.uid), h = new Date().getHours();
+  $("#f-hello").textContent = h < 10 ? "Dobro jutro." : h < 18 ? "Dober dan." : "Dober večer.";
+  let sub = "Tvoj dnevnik ob gobah.", go = "Začni";
+  if (known) {
+    const p = programById(meta.program), log = readJSON(p.storageKey, {});
+    const n = Object.keys(log).filter(d => DATE_RE.test(d)).length, done = !!log[today()];
+    sub = p.name + (n ? ", dan " + (done ? n : n + 1) + ". " : ". ") + (done ? "Danes je že vneseno." : "Danes še ni vnosa.");
+    go = done ? "Odpri dnevnik" : "Vnesi današnji dan";
+  }
+  $("#f-sub").textContent = sub;
+  $$(".f-go").forEach(b => { b.textContent = go; b.addEventListener("click", () => {
+    $("#front").hidden = true; window.scrollTo(0, 0);
+    if (known) startApp(); else onboard();
+  }); });
+  $("#front").hidden = false;
+}
+
 wire();
-if (meta && meta.uid) startApp(); else onboard();
+front();
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }

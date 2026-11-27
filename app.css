@@ -81,3 +81,16 @@ td.wrap{white-space:normal}
 .small{font-size:12px;color:var(--muted);margin-top:6px}
 .link{color:var(--ink);text-decoration:underline;background:none;border:0;font:inherit;font-size:12px;padding:6px 0;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* prva stran */
+#front{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.front-hero{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;padding:calc(24px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));background:#FBC03F url("assets/gradient-laguna.jpg") center/cover no-repeat;border-bottom:1px solid var(--ink)}
+.front-hero .logo{width:168px;height:auto;display:block}
+.front-hero h1{font-size:clamp(52px,17vw,84px);line-height:.92;letter-spacing:-.03em;text-transform:uppercase}
+.front-hero p{font-size:16px;margin-top:14px}
+.front-hero .front-hint{font-size:12px;margin-top:12px;text-align:center}
+.lead{font-size:20px;line-height:1.35}
+.steps{margin:14px 0 6px;border-bottom:1px solid var(--hair)}
+.step{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--hair)}
+.step b{font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.step p{margin:0;font-size:15px}
