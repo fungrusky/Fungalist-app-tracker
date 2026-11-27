@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fungalist dnevnik</title>
+<meta name="description" content="Dnevnik počutja ob jemanju Fungalist izdelkov.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FBF4F3">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Dnevnik">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="preload" href="assets/NeueMachina-Light.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/NeueMachina-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- PRVI ZAGON -->
+<div id="onboard" hidden>
+  <div class="hero">
+    <img class="logo" src="assets/logo-black.png" alt="Fungalist.">
+    <h1>Dnevnik<br>počutja.</h1>
+  </div>
+  <main>
+    <section>
+      <h2>Kako deluje</h2>
+      <p>Vsak dan ena minuta. Oceniš, kako ti gre, aplikacija pa ti pokaže, kaj se s tedni spreminja.</p>
+    </section>
+    <section>
+      <h2>Kaj jemlješ</h2>
+      <select id="ob-program" aria-label="Izdelek"></select>
+    </section>
+    <section>
+      <h2>Kje ga lomiš</h2>
+      <p>Vsak izdelek ima nekaj osnovnih ocen. Dodaj še svojo situacijo: tisto, kjer se poznaš in s sabo nisi zadovoljen. Tam se učinek najprej pokaže.</p>
+      <input type="text" id="ob-custom" maxlength="40" aria-label="Tvoj element" placeholder="npr. Odlašanje pred težko nalogo">
+      <p class="small">Vsak dan jo oceniš od 1 do 10. 10 = šlo je odlično. Lahko jo dodaš tudi pozneje.</p>
+    </section>
+    <section>
+      <h2>Podatki</h2>
+      <p>Vnosi so shranjeni na tvojem telefonu. Brez računa, brez gesla.</p>
+      <div class="row" id="ob-share-row">
+        <label id="ob-share-lbl">Deli anonimne vnose s Fungalistom</label>
+        <button class="tog" id="ob-share" role="switch" aria-checked="false" aria-labelledby="ob-share-lbl"></button>
+      </div>
+      <p class="small" id="ob-share-note">Če vklopiš, Fungalist prejme tvoje ocene, imena tvojih elementov, odmerke, kontekst in opombe pod naključno oznako, brez imena in e-pošte. Uporabimo jih za izboljševanje izdelkov. Izklopiš in izbrišeš jih kadarkoli v Nastavitvah. V opombe in elemente ne piši imen.</p>
+      <p class="small">Dnevnik ni zdravniški nasvet in ne nadomešča obiska pri zdravniku.</p>
+    </section>
+    <div class="actions"><button class="btn" id="ob-start">Začni</button></div>
+  </main>
+</div>
+
+<!-- APLIKACIJA -->
+<div id="app" hidden>
+<header>
+  <h1 id="h-title">Dnevnik</h1>
+  <p id="h-sub"></p>
+</header>
+
+<main>
+<div class="view on" id="v-entry">
+  <section>
+    <h2>Dan</h2>
+    <div class="row"><label for="date">Datum</label><input type="date" id="date"></div>
+    <div id="doses"></div>
+    <div class="stack"><label for="dose">Odmerek in ura</label><input type="text" id="dose" placeholder="npr. 2×10 kapljic, 7:30 in 14:00"></div>
+  </section>
+  <section>
+    <h2>Kontekst</h2>
+    <div class="row"><label for="sleep">Ure spanja</label><input type="number" id="sleep" step="0.5" min="0" max="14" inputmode="decimal"></div>
+    <div class="row"><label for="coffee">Kave</label><input type="number" id="coffee" step="1" min="0" max="10" inputmode="numeric"></div>
+    <div class="row"><label id="alc-lbl">Alkohol</label><button class="tog" id="alc" role="switch" aria-checked="false" aria-labelledby="alc-lbl"></button></div>
+    <div class="row"><label id="sport-lbl">Šport / gibanje</label><button class="tog" id="sport" role="switch" aria-checked="false" aria-labelledby="sport-lbl"></button></div>
+    <div class="row"><label for="flow">Minute v flowu</label><input type="number" id="flow" step="5" min="0" max="900" inputmode="numeric"></div>
+  </section>
+  <section>
+    <h2>Ocene 1–10 (10 = najbolje)</h2>
+    <div id="metrics"></div>
+  </section>
+  <section>
+    <h2>Opombe</h2>
+    <textarea id="notes" placeholder="Kaj je bilo drugače. Konkretno."></textarea>
+  </section>
+  <div class="actions"><button class="btn" id="save">Shrani dan</button></div>
+</div>
+
+<div class="view" id="v-stats">
+  <section>
+    <h2>Napredek</h2>
+    <div class="cards">
+      <div class="card"><div class="k">Zadnjih 7 dni</div><div class="v" id="avg7">–</div><div class="d">vse ocene skupaj</div></div>
+      <div class="card"><div class="k">Izhodišče</div><div class="v" id="avg0">–</div><div class="d" id="avg0d">prvi 3 dnevi</div></div>
+      <div class="card"><div class="k">Sprememba</div><div class="v" id="delta">–</div><div class="d">zadnjih 7 proti izhodišču</div></div>
+      <div class="card"><div class="k">Dni z izdelkom</div><div class="v" id="days">–</div><div class="d" id="daysd"></div></div>
+      <div class="card"><div class="k">Zaporedni dnevi</div><div class="v" id="streak">–</div><div class="d">vnos brez premora</div></div>
+      <div class="card"><div class="k">Flow</div><div class="v" id="flowavg">–</div><div class="d">min / dan, zadnjih 7</div></div>
+    </div>
+  </section>
+  <section>
+    <h2>Graf</h2>
+    <select id="metricsel" aria-label="Ocena"></select>
+    <canvas id="chart"></canvas>
+    <p class="small">Polna črta: dnevna ocena. Prekinjena: 7-dnevno povprečje. Oznaka spodaj: dan z izdelkom.</p>
+  </section>
+  <section>
+    <h2>Po ocenah</h2>
+    <p class="small" id="changes-note"></p>
+    <div class="tablewrap"><table id="changes"></table></div>
+  </section>
+  <section>
+    <h2>Vnosi</h2>
+    <div class="tablewrap"><table id="tbl"></table></div>
+  </section>
+</div>
+
+<div class="view" id="v-settings">
+  <section>
+    <h2>Izdelek</h2>
+    <select id="set-program" aria-label="Izdelek"></select>
+    <p class="small">Vsak izdelek ima svoj dnevnik. Ob menjavi se stari vnosi ohranijo.</p>
+  </section>
+  <section>
+    <h2>Tvoji elementi</h2>
+    <p class="small">Situacije, kjer ga lomiš in jih želiš opazovati. Do 3 na izdelek. 10 = šlo je odlično.</p>
+    <div id="customs"></div>
+    <div id="custom-add" class="stack">
+      <input type="text" id="custom-new" maxlength="40" aria-label="Nov element" placeholder="npr. Zvečer ne odložim telefona">
+      <button class="btn ghost" id="custom-btn" style="margin-top:10px">Dodaj element</button>
+    </div>
+  </section>
+  <section>
+    <h2>Opomniki</h2>
+    <p class="small">Izberi ure odmerkov. Opomnik pride iz koledarja na telefonu, vsak dan, tudi ko aplikacija ni odprta. Prazna ura = brez opomnika.</p>
+    <div id="reminders"></div>
+    <div class="row"><label for="rem-weeks">Trajanje</label>
+      <select id="rem-weeks" style="width:170px"><option value="4">4 tedne</option><option value="6" selected>6 tednov</option><option value="8">8 tednov</option><option value="12">12 tednov</option></select></div>
+    <div class="actions tight"><button class="btn ghost" id="rem-btn">Dodaj opomnike v koledar</button></div>
+    <p class="small">Če ure spremeniš, opomnike dodaj znova. Ustaviš jih tako, da dogodke izbrišeš v koledarju.</p>
+  </section>
+  <section>
+    <h2>Deljenje s Fungalistom</h2>
+    <div class="row"><label id="set-share-lbl">Deli anonimne vnose</label><button class="tog" id="set-share" role="switch" aria-checked="false" aria-labelledby="set-share-lbl"></button></div>
+    <p class="small" id="sync-status"></p>
+    <p class="small">Tvoja oznaka: <b id="uid"></b></p>
+    <button class="link" id="forget" hidden>Izbriši poslane podatke pri Fungalistu</button>
+  </section>
+  <section>
+    <h2>Tvoji podatki</h2>
+    <div class="actions tight">
+      <button class="btn" id="export">Izvozi CSV</button>
+      <button class="btn ghost" id="backup">Varnostna kopija (JSON)</button>
+      <button class="btn ghost" id="restore">Uvozi varnostno kopijo</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+      <button class="btn ghost" id="wipe">Izbriši vse moje podatke</button>
+    </div>
+    <p class="small">Če telefon počisti podatke brskalnika, vnosi izginejo. Enkrat na teden naredi varnostno kopijo.</p>
+  </section>
+  <section>
+    <p class="small">Dnevnik ni zdravniški nasvet in ne nadomešča obiska pri zdravniku.</p>
+    <p class="small">@fungalist_ / www.fungalist.si</p>
+  </section>
+</div>
+</main>
+
+<nav>
+  <button class="tab on" data-v="v-entry">Vnos</button>
+  <button class="tab" data-v="v-stats">Napredek</button>
+  <button class="tab" data-v="v-settings">Nastavitve</button>
+</nav>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="programs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
