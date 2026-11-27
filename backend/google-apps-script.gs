@@ -14,7 +14,7 @@ var FIELDS = ["took_m", "took_n", "took_a", "doses", "dose", "sleep", "coffee", 
   "anx", "eff", "hook", "switch", "energy", "off", "clarity", "social", "morning", "memory", "drive", "mood", "sleepq", "health",
   "notes", "custom", "saved"];
 var HEAD = ["uid", "program", "date"].concat(FIELDS).concat(["received"]);
-var PROGRAMS = ["bradovec", "reishi", "adaptogenius", "cognigenius", "somnigenius"];
+var PROGRAMS = ["bradovec", "reishi", "paket", "adaptogenius", "cognigenius", "somnigenius"];
 
 function doPost(e) {
   var lock = LockService.getScriptLock();

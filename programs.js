@@ -28,6 +28,8 @@ const LIBRARY = {
 const PROGRAMS = [
   { id: "bradovec", name: "Resasti bradovec", storageKey: "bradovec_log_v1", metrics: ["hook", "memory", "morning", "drive", "mood"] },
   { id: "reishi", name: "Reishi", storageKey: "fungalist_log_reishi_v1", metrics: ["anx", "off", "sleepq", "health", "mood"] },
+  /* Oba skupaj: ocene povzamejo bradovec (glava) in reishi (mir, spanje). */
+  { id: "paket", name: "Celostni paket", label: "Celostni paket (bradovec + reishi)", storageKey: "fungalist_log_paket_v1", metrics: ["hook", "memory", "anx", "off", "sleepq", "mood"] },
   { id: "adaptogenius", name: "Adaptogenius", storageKey: "fungalist_log_adaptogenius_v1", metrics: ["energy", "anx", "drive", "health", "mood"] },
   { id: "cognigenius", name: "Cognigenius", storageKey: "fungalist_log_cognigenius_v1", metrics: ["hook", "eff", "switch", "memory", "clarity"] },
   { id: "somnigenius", name: "Somnigenius", storageKey: "fungalist_log_somnigenius_v1", metrics: ["sleepq", "off", "morning", "energy"] }

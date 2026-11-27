@@ -66,7 +66,7 @@ function setTog(el, on) { el.classList.toggle("on", !!on); el.setAttribute("aria
 function isOn(el) { return el.classList.contains("on"); }
 function fillPrograms(sel, value) {
   sel.innerHTML = "";
-  PROGRAMS.forEach(p => { const o = document.createElement("option"); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+  PROGRAMS.forEach(p => { const o = document.createElement("option"); o.value = p.id; o.textContent = p.label || p.name; sel.appendChild(o); });
   sel.value = value;
 }
 
