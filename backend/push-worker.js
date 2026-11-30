@@ -72,7 +72,7 @@ async function sendPush(env, v, sub, payload) {
   const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, v.key, enc.encode(head + "." + claims));
   const res = await fetch(sub.endpoint, {
     method: "POST",
-    headers: { "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "high", Authorization: `vapid t=${head}.${claims}.${b64u(sig)}, k=${v.pub}` },
+    headers: { "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "high", Authorization: "vapid t=" + head + "." + claims + "." + b64u(sig) + ", k=" + v.pub },
     body: await encrypt(sub, JSON.stringify(payload))
   });
   return res.status;
@@ -106,7 +106,7 @@ async function tick(env, ms) {
   if (!due.length) return 0;
   const v = await vapid(db);
   await Promise.all(due.map(r => deliver(env, v, r, { title: r.title, body: r.body })));
-  await db.prepare(`DELETE FROM q WHERE id IN (${due.map(() => "?").join(",")})`).bind(...due.map(r => r.id)).run();
+  await db.prepare("DELETE FROM q WHERE id IN (" + due.map(() => "?").join(",") + ")").bind(...due.map(r => r.id)).run();
   return due.length;
 }
 

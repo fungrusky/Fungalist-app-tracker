@@ -4,7 +4,7 @@
 const SYNC_URL = "";
 
 /* Naslov strežnika za obvestila (Cloudflare Worker, glej backend/push-worker.js). Prazno = brez obvestil. */
-const PUSH_URL = "";
+const PUSH_URL = "https://fungalist-dnevnik-push.fungalist.workers.dev";
 
 /* Knjižnica ocen 1–10, 10 je vedno najboljše. ključ: [ime, namig].
    Ključev ne spreminjaj: pod njimi so shranjeni že vneseni dnevi. */
