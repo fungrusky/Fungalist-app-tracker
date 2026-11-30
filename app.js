@@ -431,6 +431,27 @@ function onboard() {
   });
 }
 
+/* ---------- namestitev na začetni zaslon ---------- */
+const UA = navigator.userAgent;
+const isAndroid = /Android/.test(UA);
+const inAppBrowser = /Instagram|FBAN|FBAV|FB_IAB|Messenger|Line\/|TikTok/.test(UA);
+const SHARE = '<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-label="ikona za deljenje"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>';
+const DOTS = '<svg class="glyph" viewBox="0 0 24 24" fill="currentColor" aria-label="tri pike"><rect x="10.5" y="4" width="3" height="3"/><rect x="10.5" y="10.5" width="3" height="3"/><rect x="10.5" y="17" width="3" height="3"/></svg>';
+let installEvent = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvent = e; });
+function installSteps() {
+  if (inAppBrowser) return ["Ta pogled je znotraj druge aplikacije in ikone ne zna dodati.", "Tapni meni " + DOTS + " in izberi <b>Odpri v brskalniku</b>.", "Tam znova tapni <b>Dodaj na začetni zaslon</b>."];
+  if (isIOS && /CriOS|FxiOS|EdgiOS/.test(UA)) return ["Tapni ikono za deljenje " + SHARE + " desno v naslovni vrstici.", "Pomakni se navzdol in izberi <b>Dodaj na začetni zaslon</b>.", "Potrdi z <b>Dodaj</b>. Ikona Dnevnik je na začetnem zaslonu."];
+  if (isIOS) return ["Tapni ikono za deljenje " + SHARE + " spodaj na sredini.", "Pomakni se navzdol in izberi <b>Dodaj na začetni zaslon</b>.", "Potrdi z <b>Dodaj</b>. Ikona Dnevnik je na začetnem zaslonu."];
+  if (isAndroid) return ["Tapni meni " + DOTS + " desno zgoraj.", "Izberi <b>Dodaj na začetni zaslon</b> ali <b>Namesti aplikacijo</b>.", "Potrdi. Ikona Dnevnik je na začetnem zaslonu."];
+  return ["Dnevnik je narejen za telefon.", "Na telefonu odpri naslov <b>" + esc(location.host + location.pathname.replace(/\/$/, "")) + "</b>.", "Tam tapni <b>Dodaj na začetni zaslon</b>."];
+}
+function showInstall() {
+  $("#inst-steps").innerHTML = installSteps().map((t, i) => `<div class="step"><b>Korak ${i + 1}</b><p>${t}</p></div>`).join("");
+  $("#inst-native").hidden = !installEvent;
+  $("#front").hidden = true; $("#install").hidden = false; window.scrollTo(0, 0);
+}
+
 /* ---------- prva stran: pozdrav, niže razlaga ---------- */
 function front() {
   const known = !!(meta && meta.uid), h = new Date().getHours();
@@ -443,10 +464,17 @@ function front() {
     go = done ? "Odpri dnevnik" : "Vnesi današnji dan";
   }
   $("#f-sub").textContent = sub;
+  /* v brskalniku na telefonu je prvi korak namestitev; vnosi iz zavihka se v ikono ne prenesejo */
+  const needInstall = !standalone() && (isIOS || isAndroid);
+  $("#f-install").hidden = !needInstall;
+  $("#f-install").addEventListener("click", showInstall);
+  $("#inst-close").addEventListener("click", () => { $("#install").hidden = true; $("#front").hidden = false; window.scrollTo(0, 0); });
+  $("#inst-go").addEventListener("click", async () => { if (!installEvent) return; installEvent.prompt(); await installEvent.userChoice; installEvent = null; $("#inst-native").hidden = true; });
   $$(".f-go").forEach(b => { b.textContent = go; b.addEventListener("click", () => {
     $("#front").hidden = true; window.scrollTo(0, 0);
     if (known) startApp(); else onboard();
   }); });
+  if (needInstall) { const b = $(".front-hero .f-go"); b.classList.add("ghost"); b.textContent = "Nadaljuj v brskalniku"; }
   $("#front").hidden = false;
 }
 
