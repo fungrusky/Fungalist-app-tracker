@@ -10,7 +10,7 @@
  * Vsak vnos je ena vrstica; ponoven vnos istega dne isto vrstico prepiše.
  */
 var SHEET = "vnosi";
-var FIELDS = ["took_m", "took_n", "took_a", "doses", "dose", "sleep", "coffee", "alc", "sport", "flow",
+var FIELDS = ["took_m", "took_n", "took_a", "doses", "dose", "drops_m", "drops_n", "drops_a", "time_m", "time_n", "time_a", "sleep", "coffee", "alc", "sport", "flow",
   "anx", "eff", "hook", "switch", "energy", "off", "clarity", "social", "morning", "memory", "drive", "mood", "sleepq", "health",
   "notes", "custom", "saved"];
 var HEAD = ["uid", "program", "date"].concat(FIELDS).concat(["received"]);
