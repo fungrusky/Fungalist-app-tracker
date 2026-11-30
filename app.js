@@ -233,7 +233,7 @@ function renderStats() {
   $("#streak").textContent = streak();
   const fl = ds.slice(-7).map(d => db[d].flow).filter(v => v != null);
   $("#flowavg").textContent = fl.length ? Math.round(avg(fl)) : "–";
-  drawChart(); renderChanges(); renderTable();
+  renderReport(); drawChart(); renderChanges(); renderTable();
 }
 function renderChanges() {
   const t = $("#changes"), note = $("#changes-note"), ds = dates();
@@ -353,6 +353,15 @@ async function syncAll() {
         state[p.id + "|" + d] = log[d].saved; writeJSON(SYNC_KEY, state);
       }
     }
+    /* vprašalnik in cilji: pošlje se ob vsaki spremembi */
+    const pk = "profile|" + program.id, stamp = (meta.profile || {}).done;
+    if (stamp && state[pk] !== stamp) {
+      const names = Object.fromEntries(metrics().map(([k, l]) => [k, l])), rh = meta.profile.rhythm || {};
+      await post({ v: 1, action: "profile", uid: meta.uid, program: program.id, note: meta.profile.note || "",
+        rhythm: Object.fromEntries(RHYTHM.map(([k, , o]) => [k, rh[k] != null ? o[rh[k]] : ""])),
+        goals: Object.entries(goals()).filter(([k]) => names[k]).map(([k, g]) => ({ k, l: names[k], start: g.start, target: g.target })) });
+      state[pk] = stamp; writeJSON(SYNC_KEY, state);
+    }
   } catch (e) { /* brez povezave: poskusi ob naslednjem odprtju */ }
   syncing = false; renderSync();
 }
@@ -445,6 +454,11 @@ function wire() {
   const addC = () => { const i = $("#custom-new"); if (addCustom(i.value)) { i.value = ""; refreshMetrics(); toast("Dodano. Oceniš ga pri vnosu."); } };
   $("#custom-btn").addEventListener("click", addC);
   $("#custom-new").addEventListener("keydown", e => { if (e.key === "Enter") addC(); });
+  const editIntake = () => showIntake(() => { $("#app").hidden = false; showView("v-stats"); });
+  $("#set-intake").addEventListener("click", editIntake);
+  $("#rep-edit").addEventListener("click", editIntake);
+  $("#in-save").addEventListener("click", saveIntake);
+  $("#in-skip").addEventListener("click", skipIntake);
   $("#push-btn").addEventListener("click", () => enablePush(false));
   $("#push-off").addEventListener("click", async () => { await disablePush(); toast("Obvestila so izklopljena"); });
   $("#rem-btn").addEventListener("click", () => {
@@ -477,8 +491,113 @@ function onboard() {
     const sh = !!SYNC_URL && isOn(t), now = new Date().toISOString();
     meta = { uid: newUid(), program: $("#ob-program").value, share: sh, started: now, consentAt: sh ? now : null, custom: {} };
     program = programById(meta.program); addCustom($("#ob-custom").value);
-    saveMeta(); startApp(); window.scrollTo(0, 0);
+    saveMeta(); showIntake(startApp);
   });
+}
+
+/* ---------- vprašalnik: ritem življenja in cilji ---------- */
+let intakeDone = null;
+function goals() { return (meta.goals || {})[program.id] || {}; }
+function showIntake(after) {
+  intakeDone = after;
+  const prof = meta.profile || {}, rh = prof.rhythm || {}, gs = goals();
+  $("#in-rhythm").innerHTML = RHYTHM.map(([k, l, opts]) => `<div class="stack"><label for="in-${k}">${l}</label><select id="in-${k}"><option value="">izberi</option>${opts.map((o, i) => `<option value="${i}">${o}</option>`).join("")}</select></div>`).join("");
+  RHYTHM.forEach(([k]) => { $("#in-" + k).value = rh[k] ?? ""; });
+  const gw = $("#in-goals"); gw.innerHTML = "";
+  metrics().forEach(([k, l]) => {
+    const g = gs[k], d = document.createElement("div");
+    d.innerHTML = `<div class="row"><label id="g-${k}-lbl">${esc(l)}</label><button class="tog" id="g-${k}" role="switch" aria-checked="false" aria-labelledby="g-${k}-lbl"></button></div>
+      <div class="goal-x" id="gx-${k}" hidden>${[["gs", "Danes", g ? g.start : 4], ["gt", "Cilj", g ? g.target : 8]].map(([p, t, v]) => `<div class="m"><div class="top"><label class="lbl" for="${p}-${k}">${t}</label><div class="val" id="${p}v-${k}">${v}</div></div><input type="range" min="1" max="10" step="1" value="${v}" id="${p}-${k}"></div>`).join("")}</div>`;
+    gw.appendChild(d);
+    const t = $("#g-" + k); setTog(t, !!g); $("#gx-" + k).hidden = !g;
+    t.addEventListener("click", () => {
+      const on = !isOn(t);
+      if (on && $$("#in-goals .tog.on").length >= GOALS_MAX) { toast("Največ " + GOALS_MAX + " cilji. Enega najprej izklopi."); return; }
+      setTog(t, on); $("#gx-" + k).hidden = !on;
+    });
+    ["gs", "gt"].forEach(p => $("#" + p + "-" + k).addEventListener("input", e => { $("#" + p + "v-" + k).textContent = e.target.value; }));
+  });
+  $("#in-note").value = prof.note || "";
+  ["#front", "#onboard", "#app"].forEach(x => { $(x).hidden = true; });
+  $("#intake").hidden = false; window.scrollTo(0, 0);
+}
+function closeIntake() { $("#intake").hidden = true; window.scrollTo(0, 0); if (intakeDone) intakeDone(); }
+function saveIntake() {
+  const rh = {}, gs = {}, old = goals();
+  RHYTHM.forEach(([k]) => { const v = $("#in-" + k).value; rh[k] = v === "" ? null : +v; });
+  for (const [k, l] of metrics()) {
+    if (!isOn($("#g-" + k))) continue;
+    const start = +$("#gs-" + k).value, target = +$("#gt-" + k).value;
+    if (target <= start) { toast(l + ": cilj naj bo višji od danes."); return; }
+    gs[k] = { start, target, set: (old[k] || {}).set || today() };
+  }
+  meta.profile = { done: new Date().toISOString(), rhythm: rh, note: $("#in-note").value.trim() };
+  meta.goals = meta.goals || {}; meta.goals[program.id] = gs;
+  saveMeta(); closeIntake(); toast("Shranjeno"); syncAll();
+}
+function skipIntake() { if (!meta.profile) { meta.profile = { skipped: true }; saveMeta(); } closeIntake(); }
+
+/* ---------- poročilo: cilji, napoved, povezave z ritmom ---------- */
+function plural(n, forms) { const m = n % 100; return forms[m === 1 ? 0 : m === 2 ? 1 : m === 3 || m === 4 ? 2 : 3]; }
+function dayNum(d) { return Math.round(new Date(d + "T12:00:00").getTime() / 86400000); }
+function slope(pts) {
+  const mx = avg(pts.map(p => p[0])), my = avg(pts.map(p => p[1]));
+  const den = pts.reduce((t, p) => t + (p[0] - mx) ** 2, 0);
+  return den ? pts.reduce((t, p) => t + (p[0] - mx) * (p[1] - my), 0) / den : 0;
+}
+function goalCard(label, g, now, pct, text) {
+  return `<div class="goal"><div class="g-top"><b>${esc(label)}</b><span>${g.start} → ${now == null ? "–" : fmt(now)} → ${g.target}</span></div>
+    <div class="bar"><i style="width:${pct}%"></i></div><p class="small g-legend">začetek → zdaj → cilj</p><p>${text}</p></div>`;
+}
+function renderReport() {
+  const rated = dates().filter(d => isRated(db[d])), t = today();
+  /* teden */
+  const w1 = rated.filter(d => d > shiftDay(t, -7)), w0 = rated.filter(d => d > shiftDay(t, -14) && d <= shiftDay(t, -7));
+  const a1 = avgOf(w1, "__all"), a0 = avgOf(w0, "__all");
+  $("#rep-week").textContent = w1.length
+    ? "Zadnjih 7 dni: " + w1.length + " " + plural(w1.length, ["ocenjen dan", "ocenjena dneva", "ocenjeni dnevi", "ocenjenih dni"]) + ", povprečje " + fmt(a1) + (a0 != null ? " (" + signed(a1 - a0) + " glede na teden prej)." : ".")
+    : "V zadnjih 7 dneh ni ocenjenih dni.";
+  /* cilji */
+  const gs = goals(), names = Object.fromEntries(metrics().map(([k, l]) => [k, l])), keys = Object.keys(gs).filter(k => names[k]);
+  $("#rep-goals").innerHTML = !keys.length
+    ? "<p>Ciljev še nimaš. Z njimi poročilo pokaže, kje si začel, kje si in koliko še manjka.</p>"
+    : keys.map(k => {
+      const g = gs[k], has = rated.filter(d => typeof db[d][k] === "number"), last = has.slice(-7);
+      if (last.length < 3) return goalCard(names[k], g, null, 0, "Poročilo za ta cilj pride po 3 ocenjenih dneh. Še " + (3 - last.length) + ".");
+      const now = avgOf(last, k), pct = Math.max(0, Math.min(100, Math.round((now - g.start) / (g.target - g.start) * 100)));
+      let msg;
+      if (now >= g.target) msg = "Cilj je dosežen. Zdaj drži ritem.";
+      else if (has.length < 14) msg = "Napoved pride po 14 ocenjenih dneh. Še " + (14 - has.length) + ".";
+      else {
+        const sl = slope(has.slice(-21).map(d => [dayNum(d), db[d][k]]));
+        const weeks = sl > 0.01 ? Math.ceil((g.target - now) / sl / 7) : null;
+        msg = weeks == null ? "Zadnje tri tedne stoji na mestu." : weeks > 26 ? "Premika se, a počasi. Ob tem tempu več kot pol leta." : "Ob tem tempu približno " + weeks + " " + plural(weeks, ["teden", "tedna", "tedne", "tednov"]) + " do cilja.";
+      }
+      return goalCard(names[k], g, now, pct, pct + " % poti. " + msg);
+    }).join("");
+  /* ritem: kaj si napovedal in kaj kaže dnevnik */
+  const out = [], rh = (meta.profile || {}).rhythm || {}, recent = dates().slice(-14);
+  const said = k => rh[k] != null ? RHYTHM.find(r => r[0] === k)[2][rh[k]] : null;
+  const sl = recent.map(d => db[d].sleep).filter(v => v != null), cf = recent.map(d => db[d].coffee).filter(v => v != null), rr = recent.filter(d => isRated(db[d]));
+  if (sl.length >= 3) out.push("Spanje: v dnevniku povprečno " + fmt(avg(sl)) + " ure" + (said("sleep") ? ", v vprašalniku " + said("sleep") + "." : "."));
+  if (cf.length >= 3) out.push("Kava: v dnevniku povprečno " + fmt(avg(cf)) + " na dan" + (said("coffee") ? ", v vprašalniku " + said("coffee") + "." : "."));
+  if (rr.length >= 7) out.push("Gibanje: " + rr.filter(d => db[d].sport).length + " od zadnjih " + rr.length + " dni" + (said("move") ? ", v vprašalniku " + said("move") + " na teden." : "."));
+  /* povezave: primerjava povprečja ocen med dvema skupinama dni, vsaj 4 dni v vsaki */
+  const prev = d => db[shiftDay(d, -1)];
+  const found = [
+    ["Manj kot 6 ur spanja", "7 ur ali več", d => db[d].sleep != null && db[d].sleep < 6, d => db[d].sleep != null && db[d].sleep >= 7],
+    ["Dan po alkoholu", "Dan brez", d => !!prev(d) && prev(d).alc === true, d => !!prev(d) && prev(d).alc === false],
+    ["Dan z gibanjem", "Dan brez", d => db[d].sport === true, d => db[d].sport === false],
+    ["3 kave ali več", "Manj kot 3", d => db[d].coffee != null && db[d].coffee >= 3, d => db[d].coffee != null && db[d].coffee < 3]
+  ].map(([la, lb, fa, fb]) => {
+    const A = rated.filter(fa), B = rated.filter(fb);
+    if (A.length < 4 || B.length < 4) return null;
+    const a = avgOf(A, "__all"), b = avgOf(B, "__all");
+    return { d: a - b, t: la + ": " + fmt(a) + " (" + A.length + " dni). " + lb + ": " + fmt(b) + " (" + B.length + " dni). Razlika " + signed(a - b) + "." };
+  }).filter(x => x && Math.abs(x.d) >= 0.3).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+  found.forEach(x => out.push(x.t));
+  if (!found.length) out.push("Povezave z ritmom se pokažejo, ko je v vsaki skupini vsaj 4 dni. Vnašaj spanje, kavo, alkohol in gibanje.");
+  $("#rep-rhythm").innerHTML = out.map(x => "<p>" + esc(x) + "</p>").join("");
 }
 
 /* ---------- namestitev na začetni zaslon ---------- */

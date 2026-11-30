@@ -111,3 +111,16 @@ td.wrap{white-space:normal}
 .dose-x.multi .dose-f{justify-content:space-between;padding:4px 0}
 .dose-x.multi input[type=number]{width:110px}
 .dose-x.multi input[type=time]{width:150px}
+
+/* vprašalnik in poročilo */
+#intake{padding:calc(16px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom))}
+.goal-x{padding:0 0 8px 14px;border-left:1px solid var(--ink);margin-bottom:8px}
+.goal{border:1px solid var(--ink);background:#fff;padding:12px;margin:10px 0}
+.goal .g-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.goal .g-top span{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.goal .bar{height:10px;border:1px solid var(--ink);margin:10px 0 4px}
+.goal .bar i{display:block;height:100%;background:var(--ink)}
+.goal p{margin:6px 0 0;font-size:14px}
+.goal .g-legend{margin-top:0}
+#rep-rhythm p{font-size:14px;padding:8px 0;margin:0;border-top:1px solid var(--hair)}
+#rep-rhythm p:first-child{border-top:0}

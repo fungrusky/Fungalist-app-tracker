@@ -54,3 +54,15 @@ const DOSES = [
 
 /* Koliko prvih vnosov šteje za izhodišče. */
 const BASELINE_DAYS = 3;
+
+/* Začetni vprašalnik o ritmu življenja: [ključ, vprašanje, možnosti]. Shrani se zaporedna številka izbire. */
+const RHYTHM = [
+  ["sleep", "Koliko običajno spiš", ["manj kot 6 ur", "6 do 7 ur", "7 do 8 ur", "več kot 8 ur"]],
+  ["coffee", "Kav na dan", ["nič", "1 do 2", "3 do 4", "5 ali več"]],
+  ["move", "Gibanje na teden", ["nič", "1 do 2-krat", "3 do 4-krat", "5-krat ali več"]],
+  ["work", "Tvoj dan", ["večinoma sede", "večinoma na nogah", "fizično delo", "izmene ali nočno delo"]],
+  ["stress", "Pritisk v zadnjem času", ["malo", "srednje", "veliko"]]
+];
+
+/* Največ ciljev na izdelek. */
+const GOALS_MAX = 3;

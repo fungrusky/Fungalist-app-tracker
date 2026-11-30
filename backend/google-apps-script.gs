@@ -25,7 +25,8 @@ function doPost(e) {
     var b = JSON.parse(e.postData.contents);
     if (!/^[0-9a-f]{16}$/.test(b.uid)) return out("bad uid");
     var sh = sheet();
-    if (b.action === "delete") { removeUid(sh, b.uid); return out("deleted"); }
+    if (b.action === "delete") { removeUid(sh, b.uid); removeUid(profileSheet(), b.uid); return out("deleted"); }
+    if (b.action === "profile") return saveProfile(b);
     if (b.action !== "upsert" || PROGRAMS.indexOf(b.program) < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(b.date) || !b.entry) return out("bad request");
     /* lastni elementi stranke: [{l: ime, v: ocena}] kot besedilo v enem stolpcu */
     b.entry.custom = JSON.stringify((b.custom || []).slice(0, 10).map(function (c) { return { l: String(c.l).slice(0, 40), v: Number(c.v) }; }));
@@ -38,6 +39,25 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* Vprašalnik in cilji: ena vrstica na stranko in izdelek, na listu "profili". */
+var PROFILE_HEAD = ["uid", "program", "sleep", "coffee", "move", "work", "stress", "note", "goals", "received"];
+function profileSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName("profili") || ss.insertSheet("profili");
+  if (sh.getLastRow() === 0) { sh.appendRow(PROFILE_HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+function saveProfile(b) {
+  if (PROGRAMS.indexOf(b.program) < 0) return out("bad request");
+  var r = b.rhythm || {}, sh = profileSheet();
+  var goals = JSON.stringify((b.goals || []).slice(0, 5).map(function (g) { return { k: String(g.k).slice(0, 20), l: String(g.l).slice(0, 40), start: Number(g.start), target: Number(g.target) }; }));
+  var row = [b.uid, b.program, clean(r.sleep), clean(r.coffee), clean(r.move), clean(r.work), clean(r.stress), clean(b.note), goals, new Date().toISOString()];
+  var n = sh.getLastRow(), at = 0;
+  if (n > 1) { var v = sh.getRange(2, 1, n - 1, 2).getDisplayValues(); for (var i = 0; i < v.length; i++) if (v[i][0] === b.uid && v[i][1] === b.program) at = i + 2; }
+  if (at) sh.getRange(at, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+  return out("ok");
 }
 
 function sheet() {

@@ -1,5 +1,5 @@
 /* Ob vsaki objavi nove različice povečaj številko, da telefoni prevzamejo nove datoteke. */
-const CACHE = "fungalist-dnevnik-v10";
+const CACHE = "fungalist-dnevnik-v11";
 const SHELL = [
   "./", "index.html", "app.css", "app.js", "programs.js", "manifest.webmanifest",
   "assets/NeueMachina-Light.woff2", "assets/NeueMachina-Bold.woff2",

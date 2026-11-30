@@ -87,6 +87,31 @@
   </main>
 </div>
 
+<!-- VPRAŠALNIK -->
+<div id="intake" hidden>
+  <main>
+    <section>
+      <h2>Vprašalnik</h2>
+      <h1 class="inst-title">Kje si zdaj.</h1>
+      <p>Dve minuti. Iz odgovorov nastane tvoje poročilo: kje si začel, kje si in koliko še manjka. Lahko preskočiš in izpolniš pozneje v Nastavitvah.</p>
+    </section>
+    <section>
+      <h2>Tvoj ritem</h2>
+      <div id="in-rhythm"></div>
+    </section>
+    <section>
+      <h2>Tvoji cilji</h2>
+      <p class="small">Izberi do 3 področja, kjer ti manjka. Pri vsakem oceni, kje si danes in kje bi rad bil. 10 je vedno najboljše.</p>
+      <div id="in-goals"></div>
+    </section>
+    <section>
+      <h2>Kaj ti manjka</h2>
+      <textarea id="in-note" maxlength="500" aria-label="Kaj ti manjka" placeholder="Kaj bi rad drugače. Po svoje."></textarea>
+    </section>
+    <div class="actions"><button class="btn" id="in-save">Shrani</button><button class="btn ghost" id="in-skip">Preskoči</button></div>
+  </main>
+</div>
+
 <!-- PRVI ZAGON -->
 <div id="onboard" hidden>
   <div class="hero">
@@ -115,7 +140,7 @@
         <label id="ob-share-lbl">Deli anonimne vnose s Fungalistom</label>
         <button class="tog" id="ob-share" role="switch" aria-checked="false" aria-labelledby="ob-share-lbl"></button>
       </div>
-      <p class="small" id="ob-share-note">Če vklopiš, Fungalist prejme tvoje ocene, imena tvojih elementov, odmerke, kontekst in opombe pod naključno oznako, brez imena in e-pošte. Uporabimo jih za izboljševanje izdelkov. Izklopiš in izbrišeš jih kadarkoli v Nastavitvah. V opombe in elemente ne piši imen.</p>
+      <p class="small" id="ob-share-note">Če vklopiš, Fungalist prejme tvoje ocene, odgovore iz vprašalnika, cilje, imena tvojih elementov, odmerke, kontekst in opombe pod naključno oznako, brez imena in e-pošte. Uporabimo jih za izboljševanje izdelkov. Izklopiš in izbrišeš jih kadarkoli v Nastavitvah. V opombe in elemente ne piši imen.</p>
       <p class="small">Dnevnik ni zdravniški nasvet in ne nadomešča obiska pri zdravniku.</p>
     </section>
     <div class="actions"><button class="btn" id="ob-start">Začni</button></div>
@@ -158,6 +183,17 @@
 
 <div class="view" id="v-stats">
   <section>
+    <h2>Poročilo</h2>
+    <p id="rep-week"></p>
+    <div id="rep-goals"></div>
+    <button class="link" id="rep-edit">Uredi vprašalnik in cilje</button>
+  </section>
+  <section>
+    <h2>Tvoj ritem</h2>
+    <div id="rep-rhythm"></div>
+    <p class="small">Številke so tvoje ocene. Napoved je ocena, ne obljuba. Povezava še ni vzrok.</p>
+  </section>
+  <section>
     <h2>Napredek</h2>
     <div class="cards">
       <div class="card"><div class="k">Zadnjih 7 dni</div><div class="v" id="avg7">–</div><div class="d">vse ocene skupaj</div></div>
@@ -190,6 +226,7 @@
     <h2>Izdelek</h2>
     <select id="set-program" aria-label="Izdelek"></select>
     <p class="small">Vsak izdelek ima svoj dnevnik. Ob menjavi se stari vnosi ohranijo.</p>
+    <button class="btn ghost" id="set-intake" style="margin-top:12px">Vprašalnik in cilji</button>
   </section>
   <section>
     <h2>Tvoji elementi</h2>
