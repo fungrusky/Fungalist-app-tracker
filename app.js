@@ -78,18 +78,11 @@ function kapljic(n) { const m = n % 100; return m === 1 ? "kapljica" : m === 2 ?
 function isRated(e) { return !!e && Object.keys(e).some(k => (k in LIBRARY || k.startsWith("c_")) && typeof e[k] === "number"); }
 
 /* ---------- gradnja obrazca ---------- */
+/* ključi za kapljice enega odmerka: pri paketu po en na gobo, sicer en sam */
+function dropKeys(k) { return program.items ? program.items.map(i => [dk(k) + "_" + i.id, i.name]) : [[dk(k), "Kapljice"]]; }
 function buildForm() {
-  const dw = $("#doses"); dw.innerHTML = "";
-  DOSES.forEach(([k, l]) => {
-    const r = document.createElement("div"); r.className = "row";
-    r.innerHTML = `<label id="${k}-lbl">${l}</label><button class="tog" id="${k}" role="switch" aria-checked="false" aria-labelledby="${k}-lbl"></button>`;
-    dw.appendChild(r);
-    const x = document.createElement("div"); x.className = "dose-x"; x.id = "x-" + k; x.hidden = true;
-    x.innerHTML = `<label for="${dk(k)}">Kapljice</label><input type="number" id="${dk(k)}" min="0" max="200" step="1" inputmode="numeric"><label for="${tk(k)}">Ura</label><input type="time" id="${tk(k)}">`;
-    dw.appendChild(x);
-  });
   const rw = $("#reminders"); rw.innerHTML = "";
-  const saved = meta.reminders || {}, def = { took_m: "08:00", took_n: "13:00", took_a: "17:00" };
+  const saved = meta.reminders || {}, def = { took_m: "08:00", took_n: "13:00", took_a: "17:00", took_e: "20:00" };
   DOSES.forEach(([k, l]) => {
     const r = document.createElement("div"); r.className = "row";
     r.innerHTML = `<label for="rem-${k}">${l}</label><input type="time" id="rem-${k}">`;
@@ -99,26 +92,36 @@ function buildForm() {
   $("#rem-log").value = saved.log ?? "21:00";
   $$("#app .tog").forEach(t => { if (!t.id.startsWith("set-")) t.addEventListener("click", () => setTog(t, !isOn(t))); });
   $("#metricsel").addEventListener("change", drawChart);
-  /* odmerek se shrani takoj ob kljukici, brez čakanja na večerni vnos */
-  DOSES.forEach(([k]) => {
-    $("#" + k).addEventListener("click", () => onDose(k));
-    [dk(k), tk(k)].forEach(id => $("#" + id).addEventListener("change", () => saveDoses(k)));
+}
+/* Odmerki se zgradijo za izbrani izdelek. Shranijo se takoj ob kljukici, brez čakanja na večerni vnos. */
+function buildDoses() {
+  const dw = $("#doses"); dw.innerHTML = "";
+  DOSES.forEach(([k, l]) => {
+    const r = document.createElement("div"); r.className = "row";
+    r.innerHTML = `<label id="${k}-lbl">${l}</label><button class="tog" id="${k}" role="switch" aria-checked="false" aria-labelledby="${k}-lbl"></button>`;
+    dw.appendChild(r);
+    const x = document.createElement("div"); x.className = "dose-x" + (program.items ? " multi" : ""); x.id = "x-" + k; x.hidden = true;
+    x.innerHTML = dropKeys(k).map(([id, name]) => `<div class="dose-f"><label for="${id}">${esc(name)}</label><input type="number" id="${id}" min="0" max="200" step="1" inputmode="numeric" placeholder="kapljic"></div>`).join("") +
+      `<div class="dose-f"><label for="${tk(k)}">Ura</label><input type="time" id="${tk(k)}"></div>`;
+    dw.appendChild(x);
+    $("#" + k).addEventListener("click", () => { setTog($("#" + k), !isOn($("#" + k))); onDose(k); });
+    x.querySelectorAll("input").forEach(i => i.addEventListener("change", () => saveDoses(k)));
   });
 }
 function onDose(k) {
-  const on = isOn($("#" + k)), drops = $("#" + dk(k)), time = $("#" + tk(k));
+  const on = isOn($("#" + k)), time = $("#" + tk(k));
   $("#x-" + k).hidden = !on;
-  if (on) {
-    if (drops.value === "") drops.value = lastDrops(k) ?? "";
-    if (!time.value && $("#date").value === today()) { const n = new Date(); time.value = String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0"); }
-  } else { drops.value = ""; time.value = ""; }
+  dropKeys(k).forEach(([id]) => { const i = $("#" + id); if (!on) i.value = ""; else if (i.value === "") i.value = lastDrops(k, id) ?? ""; });
+  if (!on) time.value = "";
+  else if (!time.value && $("#date").value === today()) { const n = new Date(); time.value = String(n.getHours()).padStart(2, "0") + ":" + String(n.getMinutes()).padStart(2, "0"); }
   saveDoses(k);
 }
 function doseFields() {
   const e = {}; let n = 0;
   DOSES.forEach(([k]) => {
     e[k] = isOn($("#" + k)); if (e[k]) n++;
-    e[dk(k)] = e[k] ? num($("#" + dk(k)).value) : null;
+    const vals = dropKeys(k).map(([id]) => { const v = e[k] ? num($("#" + id).value) : null; e[id] = v; return v; }).filter(v => v != null);
+    e[dk(k)] = vals.length ? vals.reduce((x, y) => x + y, 0) : null; /* pri paketu vsota vseh gob */
     e[tk(k)] = e[k] ? ($("#" + tk(k)).value || null) : null;
   });
   e.took = n > 0; e.doses = n;
@@ -129,12 +132,16 @@ function saveDoses(k) {
   db[d] = Object.assign({}, db[d] || {}, doseFields(), { saved: new Date().toISOString() });
   if (!persist()) return;
   const e = db[d], name = DOSES.find(x => x[0] === k)[1].toLowerCase();
-  toast(e[k] ? "Zabeleženo: " + name + (e[dk(k)] != null ? ", " + e[dk(k)] + " " + kapljic(e[dk(k)]) : "") + (e[tk(k)] ? " ob " + e[tk(k)] : "") : "Odstranjeno: " + name);
+  const what = program.items
+    ? program.items.filter(i => e[dk(k) + "_" + i.id] != null).map(i => i.name.toLowerCase() + " " + e[dk(k) + "_" + i.id]).join(", ")
+    : e[dk(k)] != null ? e[dk(k)] + " " + kapljic(e[dk(k)]) : "";
+  toast(e[k] ? "Zabeleženo: " + name + (what ? ", " + what : "") + (e[tk(k)] ? " ob " + e[tk(k)] : "") : "Odstranjeno: " + name);
   renderHeader(); syncAll();
 }
-function lastDrops(k) {
-  const ds = dates().reverse();
-  for (const key of [dk(k), ...DOSES.map(x => dk(x[0]))]) for (const d of ds) if (typeof db[d][key] === "number") return db[d][key];
+/* Zadnji odmerek za predizpolnitev. Pri paketu samo iz istega dela dneva, ker se gobi jemljeta ob različnih urah. */
+function lastDrops(k, id) {
+  const ds = dates().reverse(), keys = program.items ? [id] : [id, ...DOSES.map(x => dk(x[0]))];
+  for (const key of keys) for (const d of ds) if (typeof db[d][key] === "number") return db[d][key];
   return null;
 }
 function buildMetrics() {
@@ -185,7 +192,7 @@ function reminderFile() {
 
 function fill(date) {
   const e = db[date] || {};
-  DOSES.forEach(([k]) => { setTog($("#" + k), e[k]); $("#x-" + k).hidden = !e[k]; $("#" + dk(k)).value = e[dk(k)] ?? ""; $("#" + tk(k)).value = e[tk(k)] || ""; });
+  DOSES.forEach(([k]) => { setTog($("#" + k), e[k]); $("#x-" + k).hidden = !e[k]; dropKeys(k).forEach(([id]) => { $("#" + id).value = e[id] ?? ""; }); $("#" + tk(k)).value = e[tk(k)] || ""; });
   $("#sleep").value = e.sleep ?? "";
   $("#coffee").value = e.coffee ?? "";
   setTog($("#alc"), e.alc); setTog($("#sport"), e.sport);
@@ -220,9 +227,9 @@ function renderStats() {
   $("#avg0d").textContent = "prvi " + BASELINE_DAYS + " dnevi";
   $("#delta").textContent = a == null || b == null ? "–" : signed(a - b);
   const took = all.filter(d => db[d].took).length;
-  const full = all.filter(d => (db[d].doses ?? 0) === DOSES.length).length;
+  const perDay = avg(all.filter(d => db[d].took).map(d => db[d].doses ?? 1));
   $("#days").textContent = took;
-  $("#daysd").textContent = "od " + all.length + " dni, " + full + "× vsi odmerki";
+  $("#daysd").textContent = "od " + all.length + " dni" + (perDay ? ", povprečno " + fmt(perDay) + " odmerka na dan" : "");
   $("#streak").textContent = streak();
   const fl = ds.slice(-7).map(d => db[d].flow).filter(v => v != null);
   $("#flowavg").textContent = fl.length ? Math.round(avg(fl)) : "–";
@@ -271,7 +278,7 @@ function renderTable() {
   const ds = dates().reverse(), t = $("#tbl");
   if (!ds.length) { t.innerHTML = "<tr><td>Še ni vnosov.</td></tr>"; return; }
   t.innerHTML = `<tr><th>Datum</th><th>Odmerki</th><th class="num">Spanje</th><th class="num">Flow</th><th class="num">Povp.</th><th></th></tr>` +
-    ds.map(d => { const e = db[d]; return `<tr><td>${short(d)}</td><td>${e.took ? (e.doses ?? 1) + "/" + DOSES.length : "–"}</td><td class="num">${e.sleep == null ? "–" : +e.sleep}</td><td class="num">${e.flow == null ? "–" : +e.flow}</td><td class="num"><b>${fmt(score(e, "__all"))}</b></td><td><button class="link" data-d="${d}">uredi</button></td></tr>`; }).join("");
+    ds.map(d => { const e = db[d]; return `<tr><td>${short(d)}</td><td>${e.took ? (e.doses ?? 1) : "–"}</td><td class="num">${e.sleep == null ? "–" : +e.sleep}</td><td class="num">${e.flow == null ? "–" : +e.flow}</td><td class="num"><b>${fmt(score(e, "__all"))}</b></td><td><button class="link" data-d="${d}">uredi</button></td></tr>`; }).join("");
   t.querySelectorAll(".link").forEach(b => b.addEventListener("click", () => { $("#date").value = b.dataset.d; fill(b.dataset.d); showView("v-entry"); }));
 }
 
@@ -371,8 +378,8 @@ async function forgetRemote() {
 /* ---------- izvoz ---------- */
 function csv() {
   const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
-  const head = ["datum", ...DOSES.map(d => d[1].toLowerCase()), "odmerki", ...DOSES.map(d => "kapljice_" + d[1].toLowerCase()), ...DOSES.map(d => "ura_" + d[1].toLowerCase()), "odmerek_opis", "ure_spanja", "kave", "alkohol", "sport", "flow_min", ...metrics().map(m => m[0].startsWith("c_") ? m[1] : m[0]), "povprecje", "opombe"];
-  const rows = dates().map(d => { const e = db[d]; return [d, ...DOSES.map(([k]) => e[k] ? 1 : 0), e.doses ?? (e.took ? 1 : 0), ...DOSES.map(([k]) => e[dk(k)] ?? ""), ...DOSES.map(([k]) => e[tk(k)] ?? ""), e.dose, e.sleep ?? "", e.coffee ?? "", e.alc ? 1 : 0, e.sport ? 1 : 0, e.flow ?? "", ...metrics().map(([k]) => e[k] ?? ""), fmt(score(e, "__all")), e.notes].map(v => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(","); });
+  const head = ["datum", ...DOSES.map(d => d[1].toLowerCase()), "odmerki", ...DOSES.map(d => "kapljice_" + d[1].toLowerCase()), ...(program.items ? DOSES.flatMap(d => program.items.map(i => i.id + "_" + d[1].toLowerCase())) : []), ...DOSES.map(d => "ura_" + d[1].toLowerCase()), "odmerek_opis", "ure_spanja", "kave", "alkohol", "sport", "flow_min", ...metrics().map(m => m[0].startsWith("c_") ? m[1] : m[0]), "povprecje", "opombe"];
+  const rows = dates().map(d => { const e = db[d]; return [d, ...DOSES.map(([k]) => e[k] ? 1 : 0), e.doses ?? (e.took ? 1 : 0), ...DOSES.map(([k]) => e[dk(k)] ?? ""), ...(program.items ? DOSES.flatMap(([k]) => program.items.map(i => e[dk(k) + "_" + i.id] ?? "")) : []), ...DOSES.map(([k]) => e[tk(k)] ?? ""), e.dose, e.sleep ?? "", e.coffee ?? "", e.alc ? 1 : 0, e.sport ? 1 : 0, e.flow ?? "", ...metrics().map(([k]) => e[k] ?? ""), fmt(score(e, "__all")), e.notes].map(v => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(","); });
   return "﻿" + [head.map(q).join(","), ...rows].join("\n");
 }
 async function share(name, text, type) {
@@ -410,7 +417,7 @@ function startApp() {
   loadProgram();
   $("#onboard").hidden = true; $("#app").hidden = false;
   if (!startApp.built) { buildForm(); startApp.built = true; }
-  buildMetrics();
+  buildDoses(); buildMetrics();
   $("#date").max = today(); $("#date").value = today(); fill(today());
   fillPrograms($("#set-program"), program.id);
   $("#uid").textContent = meta.uid;
@@ -424,7 +431,7 @@ function wire() {
     fill(d); renderHeader(); toast("Shranjeno: " + short(d)); syncAll();
   });
   $$(".tab").forEach(t => t.addEventListener("click", () => showView(t.dataset.v)));
-  $("#set-program").addEventListener("change", e => { meta.program = e.target.value; saveMeta(); loadProgram(); buildMetrics(); $("#date").value = today(); fill(today()); renderHeader(); toast("Dnevnik: " + program.name); if (PUSH_URL && meta.push) enablePush(true); });
+  $("#set-program").addEventListener("change", e => { meta.program = e.target.value; saveMeta(); loadProgram(); buildDoses(); buildMetrics(); $("#date").value = today(); fill(today()); renderHeader(); toast("Dnevnik: " + program.name); if (PUSH_URL && meta.push) enablePush(true); });
   $("#set-share").addEventListener("click", () => {
     if (!SYNC_URL) return;
     meta.share = !meta.share; if (meta.share) meta.consentAt = new Date().toISOString();
@@ -503,7 +510,7 @@ function front() {
   if (known) {
     const p = programById(meta.program), log = readJSON(p.storageKey, {});
     const n = Object.keys(log).filter(d => DATE_RE.test(d)).length, t = log[today()], done = isRated(t);
-    const state = done ? "Danes je že vneseno." : t && t.took ? "Odmerki danes: " + t.doses + "/" + DOSES.length + ". Ocene še čakajo." : "Danes še ni vnosa.";
+    const state = done ? "Danes je že vneseno." : t && t.took ? "Odmerki danes: " + t.doses + ". Ocene še čakajo." : "Danes še ni vnosa.";
     sub = p.name + (n ? ", dan " + (t ? n : n + 1) + ". " : ". ") + state;
     go = done ? "Odpri dnevnik" : "Vnesi današnji dan";
   }

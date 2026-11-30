@@ -102,7 +102,12 @@ td.wrap{white-space:normal}
 .front-hero .btn+.btn{margin-top:10px}
 
 /* odmerek: kapljice in ura ob stikalu */
-.dose-x{display:flex;align-items:center;gap:10px;padding:0 0 12px}
-.dose-x label{font-size:13px;color:var(--muted)}
-.dose-x input[type=number]{width:76px}
-.dose-x input[type=time]{width:128px}
+.dose-x{display:flex;flex-wrap:wrap;gap:10px 14px;padding:0 0 12px}
+.dose-f{display:flex;align-items:center;gap:10px}
+.dose-f label{font-size:13px;color:var(--muted)}
+.dose-f input[type=number]{width:76px}
+.dose-f input[type=time]{width:128px}
+.dose-x.multi{display:block}
+.dose-x.multi .dose-f{justify-content:space-between;padding:4px 0}
+.dose-x.multi input[type=number]{width:110px}
+.dose-x.multi input[type=time]{width:150px}

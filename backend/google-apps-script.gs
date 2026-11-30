@@ -10,9 +10,11 @@
  * Vsak vnos je ena vrstica; ponoven vnos istega dne isto vrstico prepiše.
  */
 var SHEET = "vnosi";
-var FIELDS = ["took_m", "took_n", "took_a", "doses", "dose", "drops_m", "drops_n", "drops_a", "time_m", "time_n", "time_a", "sleep", "coffee", "alc", "sport", "flow",
+var SLOTS = ["m", "n", "a", "e"];
+var per = function (p, suffix) { return SLOTS.map(function (x) { return p + x + (suffix || ""); }); };
+var FIELDS = per("took_").concat(["doses", "dose"], per("drops_"), per("drops_", "_bradovec"), per("drops_", "_reishi"), per("time_"), [ "sleep", "coffee", "alc", "sport", "flow",
   "anx", "eff", "hook", "switch", "energy", "off", "clarity", "social", "morning", "memory", "drive", "mood", "sleepq", "health",
-  "notes", "custom", "saved"];
+  "notes", "custom", "saved"]);
 var HEAD = ["uid", "program", "date"].concat(FIELDS).concat(["received"]);
 var PROGRAMS = ["bradovec", "reishi", "paket", "adaptogenius", "cognigenius", "somnigenius"];
 
