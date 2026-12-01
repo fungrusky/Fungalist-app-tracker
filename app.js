@@ -459,6 +459,7 @@ function wire() {
   $("#rep-edit").addEventListener("click", editIntake);
   $("#in-save").addEventListener("click", saveIntake);
   $("#in-skip").addEventListener("click", skipIntake);
+  $("#in-back").addEventListener("click", () => { $("#intake").hidden = true; if (intakeBack) intakeBack(); });
   $("#push-btn").addEventListener("click", () => enablePush(false));
   $("#push-off").addEventListener("click", async () => { await disablePush(); toast("Obvestila so izklopljena"); });
   $("#rem-btn").addEventListener("click", () => {
@@ -482,24 +483,31 @@ function wire() {
   window.addEventListener("resize", () => { if ($("#v-stats").classList.contains("on")) drawChart(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && meta) { $("#date").max = today(); syncAll(); } });
 }
+let onboardWired = false;
 function onboard() {
-  $("#onboard").hidden = false;
+  $("#onboard").hidden = false; window.scrollTo(0, 0);
+  if (onboardWired) return; /* ob vrnitvi z naslednjega koraka izbire ostanejo, kot so bile */
+  onboardWired = true;
   fillPrograms($("#ob-program"), PROGRAMS[0].id);
   if (!SYNC_URL) { $("#ob-share-row").hidden = true; $("#ob-share-note").hidden = true; }
   const t = $("#ob-share"); t.addEventListener("click", () => setTog(t, !isOn(t)));
   $("#ob-start").addEventListener("click", () => {
-    const sh = !!SYNC_URL && isOn(t), now = new Date().toISOString();
-    meta = { uid: newUid(), program: $("#ob-program").value, share: sh, started: now, consentAt: sh ? now : null, custom: {} };
+    const sh = !!SYNC_URL && isOn(t), now = new Date().toISOString(), id = $("#ob-program").value;
+    if (meta && meta.uid) {
+      /* vrnitev s poznejšega koraka: ista oznaka, nova izbira izdelka in elementa */
+      Object.assign(meta, { program: id, share: sh, consentAt: sh ? meta.consentAt || now : null, custom: {}, goals: {} });
+    } else meta = { uid: newUid(), program: id, share: sh, started: now, consentAt: sh ? now : null, custom: {} };
     program = programById(meta.program); addCustom($("#ob-custom").value);
-    saveMeta(); showIntake(startApp);
+    saveMeta(); showIntake(startApp, onboard);
   });
+  $("#ob-back").addEventListener("click", () => { $("#onboard").hidden = true; $("#front").hidden = false; window.scrollTo(0, 0); });
 }
 
 /* ---------- vprašalnik: ritem življenja in cilji ---------- */
-let intakeDone = null;
+let intakeDone = null, intakeBack = null;
 function goals() { return (meta.goals || {})[program.id] || {}; }
-function showIntake(after) {
-  intakeDone = after;
+function showIntake(after, back) {
+  intakeDone = after; intakeBack = back || null; $("#in-back").hidden = !back;
   const prof = meta.profile || {}, rh = prof.rhythm || {}, gs = goals();
   $("#in-rhythm").innerHTML = RHYTHM.map(([k, l, opts]) => `<div class="stack"><label for="in-${k}">${l}</label><select id="in-${k}"><option value="">izberi</option>${opts.map((o, i) => `<option value="${i}">${o}</option>`).join("")}</select></div>`).join("");
   RHYTHM.forEach(([k]) => { $("#in-" + k).value = rh[k] ?? ""; });
